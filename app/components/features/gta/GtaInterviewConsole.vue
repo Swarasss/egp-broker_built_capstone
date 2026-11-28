@@ -121,7 +121,7 @@
           </span>
         </div>
         <UBadge color="primary" variant="subtle" size="md">
-          Checked In at {{ formatTimeOnly(activeInterview.checkedInAt || activeInterview.startTime) }}
+          Checked In at {{ formatTimeOnly(activeInterview.checkedInAt || activeInterview.startTime) }} ET
         </UBadge>
       </div>
 
@@ -358,6 +358,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { useGtaInterviewConsole } from '~/composables/features/useGtaInterviewConsole'
+import { DEFAULT_GTA_TIMEZONE } from '@@/shared/utils/timezone'
 
 const props = withDefaults(
   defineProps<{
@@ -455,16 +456,25 @@ const formatStudentName = (student?: any) => {
 const formatTimeOnly = (dateStr?: string | Date) => {
   if (!dateStr) return ''
   const d = new Date(dateStr)
-  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  return d.toLocaleTimeString('en-US', {
+    timeZone: DEFAULT_GTA_TIMEZONE,
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true
+  })
 }
 
 const formatSlotRange = (startStr: string, endStr: string) => {
   const start = new Date(startStr)
-  const end = new Date(endStr)
-  const dateFmt = start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-  const startFmt = start.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-  const endFmt = end.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-  return `${dateFmt}, ${startFmt} – ${endFmt}`
+  const dateFmt = start.toLocaleDateString('en-US', {
+    timeZone: DEFAULT_GTA_TIMEZONE,
+    month: 'short',
+    day: 'numeric'
+  })
+  const startFmt = formatTimeOnly(startStr)
+  const endFmt = formatTimeOnly(endStr)
+
+  return `${dateFmt}, ${startFmt} – ${endFmt} ET`
 }
 
 const statusColor = (status: string) => {

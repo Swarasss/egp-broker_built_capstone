@@ -463,6 +463,7 @@ import type {
   GtaInterviewReservationDto
 } from '@@/shared/schemas/gta-interview.schema'
 import { useGtaInterviewStudent } from '~/composables/features/useGtaInterviewStudent'
+import { DEFAULT_GTA_TIMEZONE } from '@@/shared/utils/timezone'
 
 const props = defineProps<{
   courseId: string
@@ -694,19 +695,24 @@ const formatGtaName = (gta?: {
 
 const formatReservationTime = (startStr: string, endStr: string) => {
   const s = new Date(startStr)
-  const e = new Date(endStr)
-  const dateStr = s.toLocaleDateString(undefined, {
+  const dateStr = s.toLocaleDateString('en-US', {
+    timeZone: DEFAULT_GTA_TIMEZONE,
     weekday: 'short',
     month: 'short',
     day: 'numeric'
   })
-  const startT = s.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-  const endT = e.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-  return `${dateStr}, ${startT} – ${endT}`
+  const startT = formatSlotTime(startStr)
+  const endT = formatSlotTime(endStr)
+  return `${dateStr}, ${startT} – ${endT} ET`
 }
 
 const formatSlotTime = (iso: string) => {
   const d = new Date(iso)
-  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  return d.toLocaleTimeString('en-US', {
+    timeZone: DEFAULT_GTA_TIMEZONE,
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true
+  })
 }
 </script>

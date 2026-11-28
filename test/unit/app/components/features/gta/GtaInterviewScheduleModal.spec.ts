@@ -15,15 +15,15 @@ const mockSlotsData = ref<any>({
       totalCapacity: 4,
       slots: [
         {
-          startTime: '2026-10-05T09:00:00.000Z',
-          endTime: '2026-10-05T09:10:00.000Z',
+          startTime: '2026-10-05T13:00:00.000Z',
+          endTime: '2026-10-05T13:10:00.000Z',
           timeLabel: '9:00 AM',
           availableCapacity: 1,
           totalGtasOnDuty: 1
         },
         {
-          startTime: '2026-10-05T09:10:00.000Z',
-          endTime: '2026-10-05T09:20:00.000Z',
+          startTime: '2026-10-05T13:10:00.000Z',
+          endTime: '2026-10-05T13:20:00.000Z',
           timeLabel: '9:10 AM',
           availableCapacity: 1,
           totalGtasOnDuty: 1
@@ -68,8 +68,8 @@ describe('GtaInterviewScheduleModal', () => {
     assignmentId: 'asg-gta-1',
     studentId: 'student-1',
     gtaId: 'gta-1',
-    startTime: '2026-10-05T09:00:00.000Z',
-    endTime: '2026-10-05T09:10:00.000Z',
+    startTime: '2026-10-05T13:00:00.000Z',
+    endTime: '2026-10-05T13:10:00.000Z',
     status: 'SCHEDULED',
     interviewLocation: 'McBryde 106',
     createdAt: '2026-09-20T10:00:00.000Z',
@@ -212,9 +212,9 @@ describe('GtaInterviewScheduleModal', () => {
 
     // Step 2: select slot
     const slotBtns = wrapper.findAll('button')
-    const nineAmBtn = slotBtns.find((b) => b.text().includes('9:00 AM'))
-    expect(nineAmBtn).toBeDefined()
-    await nineAmBtn!.trigger('click')
+    const slotBtn = slotBtns.find((b) => b.text().includes('9:00 AM'))
+    expect(slotBtn).toBeDefined()
+    await slotBtn!.trigger('click')
 
     // Step 3: confirm booking
     const step3Btns = wrapper.findAll('button')
@@ -227,7 +227,7 @@ describe('GtaInterviewScheduleModal', () => {
     })
     await confirmBtn!.trigger('click')
 
-    expect(mockBookSlot).toHaveBeenCalledWith('2026-10-05T09:00:00.000Z', 'res-gta-1')
+    expect(mockBookSlot).toHaveBeenCalledWith('2026-10-05T13:00:00.000Z', 'res-gta-1')
     expect(wrapper.emitted('reserved')).toBeTruthy()
   })
 
@@ -256,9 +256,9 @@ describe('GtaInterviewScheduleModal', () => {
     expect(wrapper.text()).toContain('9:00 AM')
 
     const slotBtns = wrapper.findAll('button')
-    const nineAmBtn = slotBtns.find((b) => b.text().includes('9:00 AM'))
-    expect(nineAmBtn).toBeDefined()
-    await nineAmBtn!.trigger('click')
+    const slotBtn = slotBtns.find((b) => b.text().includes('9:00 AM'))
+    expect(slotBtn).toBeDefined()
+    await slotBtn!.trigger('click')
 
     // Step 3: review and confirm booking
     expect(wrapper.text()).toContain('Step 3 of 3: Confirm Booking')
@@ -272,7 +272,7 @@ describe('GtaInterviewScheduleModal', () => {
     mockBookSlot.mockResolvedValueOnce(mockExistingReservation)
     await confirmBtn!.trigger('click')
 
-    expect(mockBookSlot).toHaveBeenCalledWith('2026-10-05T09:00:00.000Z')
+    expect(mockBookSlot).toHaveBeenCalledWith('2026-10-05T13:00:00.000Z')
     expect(wrapper.emitted('reserved')).toBeTruthy()
   })
 
@@ -298,6 +298,80 @@ describe('GtaInterviewScheduleModal', () => {
     expect(wrapper.emitted('cancelled')).toBeTruthy()
   })
 
+  describe('Slot timezone conversion', () => {
+    it.each([
+      {
+        name: 'daylight saving time',
+        startTime: '2026-10-05T13:00:00.000Z',
+        endTime: '2026-10-05T13:10:00.000Z',
+        expectedTime: '9:00 AM'
+      },
+      {
+        name: 'standard time',
+        startTime: '2026-12-05T14:00:00.000Z',
+        endTime: '2026-12-05T14:10:00.000Z',
+        expectedTime: '9:00 AM'
+      },
+      {
+        name: 'afternoon appointment',
+        startTime: '2026-10-05T18:30:00.000Z',
+        endTime: '2026-10-05T18:40:00.000Z',
+        expectedTime: '2:30 PM'
+      }
+    ])(
+      'displays the correct Eastern Time during $name',
+      async ({ startTime, endTime, expectedTime }) => {
+        const originalSlotsData = mockSlotsData.value
+
+        try {
+          mockSlotsData.value = {
+            blocks: [
+              {
+                ...originalSlotsData.blocks[0],
+                slots: [
+                  {
+                    ...originalSlotsData.blocks[0].slots[0],
+                    startTime,
+                    endTime,
+                    timeLabel: expectedTime
+                  }
+                ]
+              }
+            ]
+          }
+
+          const wrapper = mount(GtaInterviewScheduleModal, {
+            props: {
+              open: true,
+              courseId: 'course-1',
+              assignment: mockAssignment,
+              existingReservation: null
+            },
+            global: { stubs }
+          })
+
+          try {
+            const blockBtn = wrapper.find('button.text-left')
+            expect(blockBtn.exists()).toBe(true)
+            await blockBtn.trigger('click')
+
+            expect(wrapper.text()).toContain('Step 2 of 3: Time Slot')
+
+            const slotBtn = wrapper
+              .findAll('button')
+              .find((button) => button.text().includes(expectedTime))
+
+            expect(slotBtn).toBeDefined()
+          } finally {
+            wrapper.unmount()
+          }
+        } finally {
+          mockSlotsData.value = originalSlotsData
+        }
+      }
+    )
+  })
+
   it('renders Step 1 half-day blocks with CBTF-style scheduling information', async () => {
     mockSlotsData.value = {
       blocks: [
@@ -317,10 +391,10 @@ describe('GtaInterviewScheduleModal', () => {
           isHighDemand: true,
           slots: [
             {
-              startTime: '2026-10-05T09:00:00.000Z',
-              endTime: '2026-10-05T09:10:00.000Z',
+              startTime: '2026-10-05T13:00:00.000Z',
+              endTime: '2026-10-05T13:10:00.000Z',
               time24: '09:00',
-              label: '9:00 AM – 9:05 AM',
+              label: '9:00 AM – 9:10 AM',
               availableGtaCount: 1,
               totalGtaCount: 1
             }
@@ -342,10 +416,10 @@ describe('GtaInterviewScheduleModal', () => {
           isHighDemand: false,
           slots: [
             {
-              startTime: '2026-10-05T13:00:00.000Z',
-              endTime: '2026-10-05T13:10:00.000Z',
+              startTime: '2026-10-05T17:00:00.000Z',
+              endTime: '2026-10-05T17:10:00.000Z',
               time24: '13:00',
-              label: '1:00 PM – 1:05 PM',
+              label: '1:00 PM – 1:10 PM',
               availableGtaCount: 2,
               totalGtaCount: 2
             }
