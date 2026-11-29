@@ -256,7 +256,8 @@
             color="neutral"
             icon="i-lucide-refresh-cw"
             label="Refresh"
-            @click="refreshReservations"
+            :loading="reservationsStatus === 'pending'"
+            @click="handleRefreshReservations"
           />
         </div>
       </div>
@@ -264,6 +265,7 @@
       <BaseDataTable
         :data="reservations"
         :columns="reservationColumns"
+        :loading="reservationsStatus === 'pending'"
         searchable
         search-placeholder="Search reservations…"
         empty-icon="i-lucide-clipboard-check"
@@ -747,6 +749,8 @@ const {
   facility,
   shifts,
   reservations,
+  reservationsStatus,
+  reservationsError,
   refreshReservations,
   proctors,
   searchUserByEmail,
@@ -762,6 +766,20 @@ const {
   updateShift,
   updateReservation
 } = useCbtfAdmin()
+
+const toast = useToast()
+
+const handleRefreshReservations = async () => {
+  await refreshReservations()
+  const error = reservationsError.value
+  if (error) {
+    toast.add({
+      title: 'Failed to load reservations',
+      description: error.data?.message || error.data?.statusMessage || error.message,
+      color: 'error'
+    })
+  }
+}
 
 const configuredTotalSeats = computed(() => getConfiguredCbtfSeatCount(facilities.value))
 

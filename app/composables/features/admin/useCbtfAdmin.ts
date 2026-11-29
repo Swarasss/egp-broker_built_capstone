@@ -19,8 +19,11 @@ export function useCbtfAdmin() {
   const {
     data: reservationsData,
     status: reservationsStatus,
+    error: reservationsError,
     refresh: refreshReservations
-  } = useFetch<ApiResponse<CbtfReservationDto[]>>('/api/admin/cbtf/reservations')
+  } = useFetch<ApiResponse<CbtfReservationDto[]>>('/api/admin/cbtf/reservations', {
+    cache: 'no-store'
+  })
 
   const {
     data: proctorsData,
@@ -376,6 +379,7 @@ export function useCbtfAdmin() {
     refreshShifts,
     reservations,
     reservationsStatus,
+    reservationsError,
     refreshReservations,
     proctors,
     proctorsStatus,
