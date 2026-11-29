@@ -318,7 +318,7 @@ export function useCbtfAdmin() {
     } catch (err: any) {
       toast.add({
         title: 'Update Failed',
-        description: err.data?.message || err.message,
+        description: err.data?.message || err.data?.statusMessage || err.message,
         color: 'error'
       })
       throw err

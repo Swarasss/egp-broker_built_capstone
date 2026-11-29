@@ -258,8 +258,15 @@ describe('Admin CBTF Reservations Endpoints', () => {
       })) as any)
     })
 
-    const expectRejected = async (body: Record<string, unknown>, statusCode = 409) => {
-      await expect(reservationPatch(editEvent(body))).rejects.toMatchObject({ statusCode })
+    const expectRejected = async (
+      body: Record<string, unknown>,
+      statusCode = 409,
+      message?: string
+    ) => {
+      await expect(reservationPatch(editEvent(body))).rejects.toMatchObject({
+        statusCode,
+        ...(message ? { statusMessage: expect.stringContaining(message) } : {})
+      })
 
       expect(prisma.cbtfReservation.update).not.toHaveBeenCalled()
 
@@ -313,11 +320,11 @@ describe('Admin CBTF Reservations Endpoints', () => {
     })
 
     it('rejects a seat outside the facility capacity', async () => {
-      await expectRejected({ seatNumber: 49 })
+      await expectRejected({ seatNumber: 49 }, 400, 'outside this facility')
     })
 
     it('rejects a spare seat during normal reservation editing', async () => {
-      await expectRejected({ seatNumber: 48 })
+      await expectRejected({ seatNumber: 48 }, 409, 'spare seat')
     })
 
     it('rejects an out-of-service seat', async () => {
@@ -328,7 +335,7 @@ describe('Admin CBTF Reservations Endpoints', () => {
         }
       ] as any)
 
-      await expectRejected({ seatNumber: 15 })
+      await expectRejected({ seatNumber: 15 }, 409, 'out of service')
     })
 
     it('rejects an occupied seat instead of choosing another seat', async () => {
@@ -341,7 +348,7 @@ describe('Admin CBTF Reservations Endpoints', () => {
         }
       ] as any)
 
-      await expectRejected({ seatNumber: 15 })
+      await expectRejected({ seatNumber: 15 }, 409, 'already occupied')
     })
 
     it('rejects a seat that does not satisfy SSD requirements', async () => {
@@ -351,7 +358,18 @@ describe('Admin CBTF Reservations Endpoints', () => {
         requiredSeatProperties: ['ACCESSIBLE']
       } as any)
 
-      await expectRejected({ seatNumber: 15 })
+      await expectRejected({ seatNumber: 15 }, 409, 'accommodation')
+    })
+
+    it('rejects a certified seat for a student without accommodations', async () => {
+      vi.mocked(prisma.cbtfFacility.findMany).mockResolvedValue([
+        {
+          ...facility,
+          seats: [{ seatNumber: 15, properties: ['SSD'] }]
+        }
+      ] as any)
+
+      await expectRejected({ seatNumber: 15 }, 409, 'reserved for students with accommodations')
     })
 
     it('rejects a reservation outside facility operating hours', async () => {

@@ -101,6 +101,8 @@ const handleSaveEdit = async ({ id, data }: { id: string; data: CbtfAdminUpdateR
     await updateReservation(id, data)
     editOpen.value = false
     tableRef.value?.fetchReservations?.()
+  } catch {
+    // The composable already surfaced the API's specific error message.
   } finally {
     isSaving.value = false
   }
@@ -113,6 +115,8 @@ const handleConfirmDelete = async () => {
     await deleteReservation(selectedReservation.value.id)
     deleteOpen.value = false
     tableRef.value?.fetchReservations?.()
+  } catch {
+    // The composable already surfaced the API's error message.
   } finally {
     isDeleting.value = false
   }

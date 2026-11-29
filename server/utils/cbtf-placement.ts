@@ -6,9 +6,15 @@ import {
   calculateMaxArrivalsPerSlot,
   getEligibleSeatNumbers,
   getFacilityTimezone,
+  isSeatEligibleForStudent,
+  normalizeSeatProperties,
   resolveFacilityHours
 } from './cbtf'
-import { getAllocatableSeatNumbers, getDisabledSeatNumbers } from '@@/shared/utils/cbtf-seats'
+import {
+  getAllocatableSeatNumbers,
+  getDisabledSeatNumbers,
+  getSpareSeatNumbers
+} from '@@/shared/utils/cbtf-seats'
 
 const minimumExamMs = CBTF_DURATION_OPTIONS[0]!.value * 60_000
 
@@ -135,6 +141,57 @@ export async function chooseCbtfPlacement(
     where: { id: { in: facilityIds } },
     include: { operatingHours: true, scheduleExceptions: true, seats: true, seatStatuses: true }
   })
+  let requiredFacility: (typeof facilities)[number] | undefined
+  if (requiredSeatNumber !== undefined) {
+    requiredFacility = facilities.find(
+      (facility) => requiredSeatNumber >= 1 && requiredSeatNumber <= facility.totalSeats
+    )
+    if (!requiredFacility) {
+      throw createError({
+        statusCode: 400,
+        statusMessage: `Seat ${requiredSeatNumber} is outside this facility's seat range.`
+      })
+    }
+
+    const disabledSeats = getDisabledSeatNumbers(
+      requiredFacility.seatStatuses,
+      requiredFacility.totalSeats
+    )
+    if (disabledSeats.includes(requiredSeatNumber)) {
+      throw createError({
+        statusCode: 409,
+        statusMessage:
+          'This workstation is out of service. Return it to service or choose another seat.'
+      })
+    }
+
+    const spareSeats = getSpareSeatNumbers(requiredFacility, disabledSeats)
+    if (spareSeats.includes(requiredSeatNumber)) {
+      throw createError({
+        statusCode: 409,
+        statusMessage: 'This is a spare seat and cannot be assigned to a student.'
+      })
+    }
+
+    const seatProperties =
+      requiredFacility.seats.find((seat) => seat.seatNumber === requiredSeatNumber)?.properties ??
+      []
+    if (!isSeatEligibleForStudent(seatProperties, requiredSeatProperties)) {
+      const seat = normalizeSeatProperties(seatProperties)
+      const required = normalizeSeatProperties(requiredSeatProperties)
+      const message =
+        required.length === 0 && seat.length > 0
+          ? 'This seat is reserved for students with accommodations. Choose an uncertified seat.'
+          : `This seat does not meet the student's accommodation requirements.${
+              required.length ? ` Requires: ${required.join(', ')}.` : ''
+            }`
+      throw createError({
+        statusCode: 409,
+        statusMessage: message
+      })
+    }
+  }
+
   const feasible = facilities.flatMap((facility) => {
     const timezone = getFacilityTimezone(facility)
     const date = getLocalDateString(startTime, timezone)
@@ -177,6 +234,22 @@ export async function chooseCbtfPlacement(
     })
     const best = scoreCbtfPlacements(feasible, reservations, startTime, endTime)
     if (best) return best
+
+    if (requiredFacility && requiredSeatNumber !== undefined) {
+      const occupied = reservations.some(
+        (reservation) =>
+          reservation.facilityId === requiredFacility.id &&
+          reservation.seatNumber === requiredSeatNumber &&
+          reservation.startTime < endTime &&
+          reservation.endTime > startTime
+      )
+      if (occupied) {
+        throw createError({
+          statusCode: 409,
+          statusMessage: 'This seat is already occupied at the selected time.'
+        })
+      }
+    }
   }
 
   throw createError({
