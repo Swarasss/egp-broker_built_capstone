@@ -105,6 +105,34 @@ describe('useCbtfProctorTraining Composable', () => {
     expect(result?.message).toContain('Proctor override required')
   })
 
+  it('preserves the scheduled end time for late check-in', async () => {
+    const training = useCbtfProctorTraining()
+
+    training.selectArrivalIndex(2)
+
+    const result = await training.lookupStudent('test-swipe')
+    expect(result?.decision).toBe('LATE')
+
+    const reservation = result!.reservation!
+    const originalEndTime = reservation.endTime
+
+    const expectedRemaining = Math.max(
+      0,
+      Math.ceil(
+        (new Date(originalEndTime).getTime() - Date.now()) / 60000
+      )
+    )
+
+    const checkedIn = await training.confirmCheckIn(reservation.id)
+
+    expect(checkedIn.endTime).toBe(originalEndTime)
+    expect(checkedIn.remainingMinutes).toBe(expectedRemaining)
+    expect(checkedIn.remainingMinutes).toBeLessThan(60)
+    expect(checkedIn.remainingMinutes).toBeGreaterThan(0)
+  })
+
+
+
   it('confirms check-in: moves student to seated, updates counts, and sets lastAction', async () => {
     const training = useCbtfProctorTraining()
     training.selectArrivalIndex(0)

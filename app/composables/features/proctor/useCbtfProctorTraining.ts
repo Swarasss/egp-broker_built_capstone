@@ -421,12 +421,19 @@ export function useCbtfProctorTraining() {
         allocatedSeat++
       }
 
+      const remainingMinutes = Math.max(
+        0,
+        Math.ceil(
+          (new Date(target.endTime).getTime() - Date.now()) / 60000
+        )
+      )
+
       const checkedInReservation: FictionalReservation = {
         ...target,
         seatNumber: allocatedSeat,
         status: 'CHECKED_IN',
         elapsedMinutes: 0,
-        remainingMinutes: 60,
+        remainingMinutes,
         noteCount: 0,
         notes: []
       }
